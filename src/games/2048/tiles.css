@@ -1,0 +1,314 @@
+.tiles {
+  --ink: #423447;
+  --muted: #6b5764;
+  --tone: #ffbe63;
+  --wash: #70486314;
+  --edge: #9253242b;
+  --dialog: #fff9f0;
+  background: linear-gradient(135deg, #fff7e5, #f1e4e9);
+  display: grid;
+  padding: 15px;
+}
+.tiles.night {
+  --ink: #f9edfc;
+  --wash: #ffffff18;
+  --muted: #d5bedb;
+  --dialog: #362742;
+  background: radial-gradient(ellipse at top, #412948, #181526);
+}
+.tile-app {
+  margin: auto;
+  width: min(100%, max(242px, 100cqh - 225px), 500px);
+  display: grid;
+  gap: 12px;
+}
+.tile-top,
+.tile-mode,
+.tile-mode > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tile-top h1 {
+  font-weight: 835;
+  letter-spacing: -0.07em;
+  font-size: clamp(35px, 9.4cqw, 50px);
+  line-height: 1;
+  margin-right: auto;
+}
+.tile-top > div {
+  padding: 5px 10px;
+  display: grid;
+  min-width: 63px;
+  text-align: center;
+  border-radius: 12px;
+  background: var(--wash);
+}
+.tile-top small {
+  font-size: 10px;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.tile-top b {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.tile-mode {
+  justify-content: space-between;
+}
+.tile-mode > div {
+  gap: 2px;
+  border-radius: 11px;
+  background: var(--wash);
+  padding: 3px;
+}
+.tile-mode button {
+  padding: 6px 9px;
+  font-size: 12px;
+}
+.tile-mode > div button {
+  background: none;
+  min-height: 30px;
+}
+.tile-mode button[aria-pressed='true'] {
+  background: var(--dialog);
+  box-shadow: 0 2px 4px #21052418;
+}
+.tiles-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2%;
+  padding: 2%;
+  background: #80576335;
+  border-radius: 18px;
+  aspect-ratio: 1;
+  width: 100%;
+  touch-action: none;
+  container-type: inline-size;
+}
+.night .tiles-board {
+  background: #110f2099;
+}
+.tiles-board i,
+.tile {
+  border-radius: 11px;
+  background: #81536920;
+}
+.night .tiles-board i {
+  background: #ffffff0e;
+}
+.tile {
+  position: absolute;
+  top: 2%;
+  left: 2%;
+  width: 22.5%;
+  height: 22.5%;
+  transition: transform var(--slide) var(--glide);
+  background: #8d468d;
+  color: white;
+  box-shadow:
+    inset 0 -3px 0 #00000009,
+    0 2px 7px #42263b13;
+  display: grid;
+  place-items: center;
+  font-size: 7.3cqw;
+  letter-spacing: -0.04em;
+}
+.tile b {
+  font-weight: 740;
+}
+.tile[data-value='2'] {
+  background: #fffaf1;
+  color: #725659;
+}
+.tile[data-value='4'] {
+  background: #ffe2b9;
+  color: #815543;
+}
+.tile[data-value='8'] {
+  background: #ffb665;
+  color: #653721;
+}
+.tile[data-value='16'] {
+  background: #f67c46;
+}
+.tile[data-value='32'] {
+  background: #e95347;
+}
+.tile[data-value='64'] {
+  background: #dc325a;
+}
+.tile[data-value='128'] {
+  background: #be3a86;
+}
+.tile[data-value='256'] {
+  background: #985ad7;
+}
+.tile[data-value='512'] {
+  background: #6756cf;
+}
+.tile[data-value='1024'] {
+  background: #4a74bc;
+}
+.tile[data-value='2048'] {
+  background: #ffe078;
+  color: #604017;
+  box-shadow: 0 0 20px #fbb5349e;
+}
+.tile[data-value='1024'],
+.tile[data-value='2048'],
+.tile[data-value='4096'],
+.tile[data-value='8192'] {
+  font-size: 6cqw;
+}
+.game-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--dialog) 86%, transparent);
+  backdrop-filter: blur(5px);
+}
+.tile-app > .tools {
+  justify-content: space-between;
+  gap: 4px;
+}
+.tile-app > .tools button {
+  padding: 8px 10px;
+}
+.tile-app > p {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.tiles-board {
+  --slide: 135ms;
+  --glide: cubic-bezier(0.22, 0.72, 0.23, 1);
+  grid-template-rows: repeat(4, 1fr);
+}
+.tile.incoming {
+  animation:
+    glide var(--slide) var(--glide) forwards,
+    vanish 1ms var(--slide) forwards;
+  pointer-events: none;
+}
+.tile.merged {
+  transition: none;
+  animation: joinTile 190ms var(--slide) both;
+  z-index: 1;
+}
+.tile.spawned {
+  animation: appearTile 165ms 100ms both;
+}
+.tile-top > div {
+  position: relative;
+}
+.score-gain {
+  position: absolute;
+  right: 0;
+  bottom: 10px;
+  animation: floatPoints 0.46s 90ms both;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+  pointer-events: none;
+}
+@keyframes glide {
+  from {
+    transform: var(--from);
+  }
+}
+@keyframes vanish {
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes joinTile {
+  0% {
+    opacity: 0;
+    scale: 0.96;
+  }
+  1% {
+    opacity: 1;
+  }
+  48% {
+    scale: 1.12;
+    filter: brightness(1.12);
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes appearTile {
+  0% {
+    scale: 0.3;
+    opacity: 0;
+  }
+  70% {
+    scale: 1.05;
+  }
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes floatPoints {
+  from {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-33px);
+  }
+}
+.game-message {
+  z-index: 2;
+  animation: reveal-result 0.19s 0.24s both;
+}
+@keyframes reveal-result {
+  from {
+    opacity: 0;
+  }
+}
+@container (orientation:landscape) and (min-width:550px) and (max-height:485px) {
+  .tile-app {
+    grid-template-columns: min(100cqw - 307px, 100cqh - 36px) 245px;
+    width: auto;
+    column-gap: 15px;
+    align-items: center;
+  }
+  .tiles-board {
+    grid-column: 1;
+    grid-row: 1/5;
+  }
+  .tile-top h1 {
+    font-size: 36px;
+  }
+  .tile-app > .tools button {
+    min-width: 0;
+  }
+  .tile-app > .tools button {
+    padding: 6px;
+  }
+}
+@container (max-width:365px) {
+  .tile-app > .tools button {
+    padding: 6px;
+  }
+  .tile-app {
+    gap: 9px;
+  }
+  .tiles {
+    padding: 11px;
+  }
+}

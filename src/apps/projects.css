@@ -1,0 +1,191 @@
+.page-projects {
+  background: #f3f5fa;
+  padding: clamp(16px, 3.5cqw, 32px);
+}
+.project-list,
+.featured-projects {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.portfolio .project {
+  display: flex;
+  align-items: flex-start;
+  padding: 19px;
+  border: 1px solid #dfe4ed;
+  background: white;
+  border-radius: 18px;
+  gap: 16px;
+  box-shadow: 0 2px 6px #18244806;
+}
+.project-art {
+  display: grid;
+  place-items: center;
+  background: #273850;
+  color: white;
+  flex: none;
+  border-radius: 13px;
+  width: 49px;
+  height: 49px;
+}
+.project-art svg {
+  width: 24px;
+  height: 24px;
+}
+.vertisite .project-art {
+  background: #177668;
+}
+.dashline .project-art {
+  background: #995027;
+}
+.project-copy {
+  min-width: 0;
+  flex: 1;
+}
+.project-copy h2 {
+  font-size: 20px;
+}
+.project-copy small {
+  font-size: 12px;
+  letter-spacing: 0.005em;
+  margin-top: 2px;
+  color: #515d73;
+}
+.project-copy p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #374258;
+  margin: 10px 0;
+}
+.project-copy summary {
+  font-size: 13px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: #165bb7;
+  font-weight: 600;
+  min-height: 32px;
+}
+.project-copy summary::-webkit-details-marker {
+  display: none;
+}
+.project-copy details[open] summary svg {
+  transform: rotate(180deg);
+}
+.project-copy details section {
+  border-top: 1px solid #e4e9f2;
+  padding: 13px 0;
+}
+.project-copy h3 {
+  font-size: 14px;
+  font-weight: 650;
+  color: #192e4f;
+}
+.project-copy details p {
+  margin: 4px 0 0;
+}
+.project-copy .stack {
+  display: block;
+  font-size: 12px;
+  color: #536078;
+  margin-top: 10px;
+}
+.project-links {
+  min-height: 32px;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 550;
+  color: #5a6678;
+}
+.project-links span {
+  padding: 5px 10px;
+  background: #f0f2f6;
+  border-radius: 8px;
+}
+.project-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: #135bc1;
+  padding: 5px 10px;
+  background: #e5eeff;
+  border-radius: 8px;
+}
+.featured-projects .project {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.featured-projects .project-copy {
+  display: flex;
+  flex-direction: column;
+  padding: 17px 20px 19px;
+}
+.featured-projects details {
+  margin-top: auto;
+}
+.featured-projects h2 {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+.featured-projects .project-art {
+  width: 100%;
+  border-radius: 0;
+  height: clamp(96px, 13cqw, 126px);
+}
+.project.commerce .project-art {
+  background:
+    radial-gradient(ellipse at 50% 65%, #508d9a, transparent 64%),
+    linear-gradient(130deg, #133750, #206362);
+}
+.project.inkwell .project-art {
+  background: radial-gradient(ellipse at 49% 62%, #6c5daf, #32266c 56%, #201a49);
+}
+.featured-projects .project-art svg {
+  height: 100%;
+  width: 100%;
+  max-width: 180px;
+  min-height: 0;
+}
+@container (width > 665px) {
+  .featured-projects {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .featured-projects:has(details[open]) .project:not(:has(details[open])) {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+}
+@container (max-width:665px) {
+  .portfolio .project {
+    padding: 16px;
+    gap: 12px;
+  }
+  .featured-projects .project {
+    padding: 0;
+    gap: 0;
+  }
+  .featured-projects .project-copy {
+    padding: 16px;
+  }
+  .project-art {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .project-art svg {
+    width: 19px;
+    height: 19px;
+  }
+  .project-copy h2 {
+    font-size: 18px;
+  }
+  .project-copy summary,
+  .project-links a {
+    min-height: 40px;
+  }
+}
