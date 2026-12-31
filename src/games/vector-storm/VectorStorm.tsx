@@ -189,7 +189,7 @@ export default function VectorStorm({ active }: GameProps) {
             {hud.power}
           </div>
         ) : (
-          <div className={'storm-overlay ' + phase}>
+          <div key="overlay" className={'storm-overlay ' + phase}>
             {phase === 'ready' ? (
               <>
                 <div className="tagline">Neon arena shooter</div>

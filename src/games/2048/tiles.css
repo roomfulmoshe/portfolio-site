@@ -76,10 +76,13 @@
   box-shadow: 0 2px 4px #21052418;
 }
 .tiles-board {
+  --slide: 110ms;
+  --glide: cubic-bezier(0.24, 0.36, 0.34, 1);
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 2%;
+  grid-template-rows: repeat(4, 1fr);
+  gap: calc(100% / 48);
   padding: 2%;
   background: #80576335;
   border-radius: 18px;
@@ -105,7 +108,6 @@
   left: 2%;
   width: 22.5%;
   height: 22.5%;
-  transition: transform var(--slide) var(--glide);
   background: #8d468d;
   color: white;
   box-shadow:
@@ -187,88 +189,35 @@
   color: var(--muted);
   text-align: center;
 }
-.tiles-board {
-  --slide: 135ms;
-  --glide: cubic-bezier(0.22, 0.72, 0.23, 1);
-  grid-template-rows: repeat(4, 1fr);
+/* Keep each tile's translation independent of its reveal. Scaling the translated
+   box also scales its distance from the top-left corner of the board. */
+.sliding .tile {
+  transition: transform var(--slide) var(--glide);
 }
 .tile.incoming {
-  animation:
-    glide var(--slide) var(--glide) forwards,
-    vanish 1ms var(--slide) forwards;
+  animation: glide var(--slide) var(--glide) forwards;
   pointer-events: none;
 }
 .tile.merged {
   transition: none;
-  animation: joinTile 190ms var(--slide) both;
-  z-index: 1;
+  animation: joinTile var(--slide) step-end both;
 }
 .tile.spawned {
-  animation: appearTile 165ms 100ms both;
-}
-.tile-top > div {
-  position: relative;
-}
-.score-gain {
-  position: absolute;
-  right: 0;
-  bottom: 10px;
-  animation: floatPoints 0.46s 90ms both;
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 800;
-  pointer-events: none;
+  animation: appearTile 50ms 85ms ease-out both;
 }
 @keyframes glide {
   from {
     transform: var(--from);
   }
 }
-@keyframes vanish {
-  to {
-    visibility: hidden;
-  }
-}
 @keyframes joinTile {
-  0% {
+  from {
     opacity: 0;
-    scale: 0.96;
-  }
-  1% {
-    opacity: 1;
-  }
-  48% {
-    scale: 1.12;
-    filter: brightness(1.12);
-  }
-  100% {
-    scale: 1;
   }
 }
 @keyframes appearTile {
-  0% {
-    scale: 0.3;
-    opacity: 0;
-  }
-  70% {
-    scale: 1.05;
-  }
-  100% {
-    scale: 1;
-    opacity: 1;
-  }
-}
-@keyframes floatPoints {
   from {
     opacity: 0;
-    transform: translateY(0);
-  }
-  30% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-33px);
   }
 }
 .game-message {

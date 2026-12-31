@@ -49,9 +49,17 @@ export function Dock({ running }: { running: AppId[] }) {
     </nav>
   )
 }
-export function Phone({ search, flip }: { search: () => void; flip?: () => void }) {
+export function Phone({
+  covered,
+  search,
+  flip,
+}: {
+  covered: boolean
+  search: () => void
+  flip?: () => void
+}) {
   return (
-    <div className="phone-home">
+    <div className="phone-home" inert={covered}>
       <div className="statusbar">
         <Clock mobile />
         {flip ? <button onClick={flip}>Desktop</button> : <div className="island" />}

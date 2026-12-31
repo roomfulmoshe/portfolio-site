@@ -6,6 +6,7 @@ import { centered, clamp, resize, edges, type Edge, type Rect, type Bounds } fro
 type Props = {
   id: AppId
   active: boolean
+  phoneHome: boolean
   hidden: boolean
   order: number
   bounds: Bounds
@@ -19,6 +20,7 @@ type Props = {
 export default function WindowFrame({
   id,
   active,
+  phoneHome,
   hidden,
   order,
   bounds,
@@ -34,6 +36,24 @@ export default function WindowFrame({
   const [position, setPosition] = useState<Rect>()
   const lastCenter = useRef(center)
   const node = useRef<HTMLElement>(null)
+  const [present, setPresent] = useState(false)
+  const leaving = phoneHome && present && !reduced
+  // Home is already underneath. Keep only the outgoing app painted until the
+  // transition settles, including when a swipe interrupts its entrance.
+  useLayoutEffect(() => {
+    if (!leaving) {
+      setPresent(phone && active)
+      return
+    }
+    let current = true
+    const transitions = node.current!.getAnimations()
+    Promise.allSettled(transitions.map((transition) => transition.finished)).then(() => {
+      if (current) setPresent(false)
+    })
+    return () => {
+      current = false
+    }
+  }, [phone, active, leaving])
   const move = useRef<{ x: number; y: number; rect: Rect; edge?: Edge } | null>(null)
   useLayoutEffect(() => {
     if (center !== lastCenter.current) {
@@ -63,9 +83,7 @@ export default function WindowFrame({
           'px,' +
           (end.y - from.y - from.height / 2) +
           'px) scale(.12)'
-        : phone
-          ? 'translateY(12%) scale(.86)'
-          : 'scale(.94)'
+        : 'scale(.94)'
     const animation = el.animate(
       [
         { opacity: 1, transform: 'none' },
@@ -110,7 +128,8 @@ export default function WindowFrame({
   return (
     <section
       ref={node}
-      hidden={hidden}
+      hidden={hidden && !leaving}
+      inert={leaving}
       role="region"
       aria-label={labels[id] + ' window'}
       tabIndex={-1}
@@ -118,6 +137,7 @@ export default function WindowFrame({
       className={
         'window ' +
         (active ? 'front ' : '') +
+        (leaving ? 'leaving ' : '') +
         (zoom ? 'maximized ' : '') +
         (id === 'terminal' ? 'term-window' : '')
       }
@@ -139,7 +159,7 @@ export default function WindowFrame({
         {...motion}
       >
         {phone ? (
-          <button className="go-home" onClick={() => exit(() => open('home'))}>
+          <button className="go-home" onClick={() => open('home')}>
             <ChevronLeft size={20} />
             Home
           </button>

@@ -403,6 +403,61 @@ test.describe('phone', () => {
     await btn(page, 'Undo').tap()
     await expect(page.getByText('White to move')).toBeVisible()
   })
+  test('Home, the bottom bar, a swipe and Back fade into Home without flashing or losing a draft', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/')
+    const frame = page.locator('[data-app="email"]')
+    const bar = btn(page, 'Return to Home Screen')
+    for (const exit of ['Home', 'bar', 'swipe', 'Back']) {
+      await page.getByRole('link', { name: 'Email', exact: true }).tap()
+      await expect(frame).toBeVisible()
+      const subject = page.getByLabel('Subject')
+      if (exit === 'Home') await subject.fill('Draft')
+      await expect(subject).toHaveValue('Draft')
+      await frame.evaluate(async (el) => {
+        if (!(el instanceof HTMLElement)) throw new Error('Email window is missing')
+        await Promise.all(el.getAnimations().map((a) => a.finished))
+        const home = document.querySelector<HTMLElement>('.phone-home')!
+        let opacity = 1
+        el.dataset.fade = 'waiting'
+        const sample = () => {
+          if (el.hidden) return
+          const next = Number(getComputedStyle(el).opacity)
+          if (next > opacity + 0.01 || !home.offsetWidth) {
+            el.dataset.fade = 'flash'
+            return
+          }
+          if (next < 1) el.dataset.fade = 'fading'
+          opacity = next
+          requestAnimationFrame(sample)
+        }
+        el.addEventListener('transitionrun', function watch(e) {
+          if (e.target !== el || e.propertyName !== 'opacity' || !el.inert) return
+          el.removeEventListener('transitionrun', watch)
+          sample()
+        })
+      })
+      const history = await page.evaluate(() => window.history.length)
+      if (exit === 'Home') await btn(page, 'Home').tap()
+      if (exit === 'bar') await bar.tap()
+      if (exit === 'Back') await page.goBack()
+      if (exit === 'swipe') {
+        const box = (await bar.boundingBox())!
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+        await page.mouse.down()
+        await page.mouse.move(box.x + box.width / 2, box.y - 90, { steps: 6 })
+        await page.mouse.up()
+      }
+      await expect(frame).toBeHidden()
+      await expect(frame).toHaveAttribute('data-fade', 'fading')
+      await expect(page.getByRole('navigation', { name: 'Phone apps' })).toBeVisible()
+      expect(await page.evaluate(() => window.history.length)).toBe(
+        history + Number(exit !== 'Back'),
+      )
+    }
+  })
   test('every phone app has an accessible, reachable Home button', async ({ page }) => {
     for (const { path: url, id } of routes) {
       if (id === 'home' || id === 'terminal') continue

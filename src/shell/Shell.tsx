@@ -43,7 +43,7 @@ export default function Shell() {
     [dim, setDim] = useSaved('dim', false)
   const reduced = systemMotion || motion
   const [search, setSearch] = useState(false)
-  const swipeStart = useRef(0)
+  const swipeStart = useRef<number | null>(null)
   const [hidden, setHidden] = useState(document.hidden)
   const [zoom, setZoom] = useState<AppId[]>([]),
     [center, reset] = useState(0)
@@ -164,8 +164,12 @@ export default function Shell() {
             dim={dim}
           />
         )}
-        {phone && !focus && (
-          <Phone search={() => setSearch(true)} flip={preview ? switchLayout : undefined} />
+        {phone && (
+          <Phone
+            covered={!!focus}
+            search={() => setSearch(true)}
+            flip={preview ? switchLayout : undefined}
+          />
         )}
         <div className="workspace" ref={workspace}>
           {stack.running.map((id) => {
@@ -175,6 +179,7 @@ export default function Shell() {
                 key={id}
                 id={id}
                 active={active}
+                phoneHome={phone && !focus}
                 order={stack.visible.indexOf(id)}
                 bounds={bounds}
                 hidden={phone ? !active : !stack.visible.includes(id)}
@@ -199,9 +204,13 @@ export default function Shell() {
               e.currentTarget.setPointerCapture(e.pointerId)
             }}
             onPointerUp={(e) => {
-              if (swipeStart.current - e.clientY > 20) open('home')
+              if (swipeStart.current === null || swipeStart.current - e.clientY <= 20) return
+              swipeStart.current = null
+              open('home')
             }}
-            onClick={() => open('home')}
+            onClick={(e) => {
+              if (swipeStart.current !== null || !e.detail) open('home')
+            }}
           >
             <span />
           </button>

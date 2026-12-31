@@ -49,12 +49,16 @@ export default function Tiles({ active }: GameProps) {
   const touch = useRef<{ x: number; y: number } | null>(null)
   const { now } = run
   const [animation, animate] = useState<ReturnType<typeof turn>>()
-  const motion = animation?.run === run && !reduced ? animation : undefined
+  const pending = useRef<Direction[]>([])
+  const motion = animation?.run === run && !reduced && active && !panel ? animation : undefined
   useEffect(() => {
-    if (!animation) return
-    const id = setTimeout(() => animate(undefined), 560)
-    return () => clearTimeout(id)
-  }, [animation])
+    if (motion) return
+    pending.current.length = 0
+    if (animation) animate(undefined)
+  }, [animation, motion])
+  useEffect(() => {
+    touch.current = null
+  }, [active, panel, daily])
   useEffect(() => write(runKey(daily), { run, day }), [run, daily, day])
   useEffect(() => {
     if (!active) return
@@ -69,11 +73,10 @@ export default function Tiles({ active }: GameProps) {
     return () => clearInterval(interval)
   }, [active, day, daily])
   const best = daily ? (stats.daily.day === day ? stats.daily.score : 0) : stats.best
-  function move(dir: Direction) {
-    if (!active || panel) return
+  function play(dir: Direction) {
     const next = turn(run, dir)
     const result = next.run
-    if (result === run) return
+    if (result === run) return false
     if (noisy && sound) beep(result.now.score === now.score ? 290 : 530, 0.09, 'sine', 790)
     if (!reduced) animate(next)
     set(result)
@@ -84,6 +87,20 @@ export default function Tiles({ active }: GameProps) {
       best: daily ? stats.best : Math.max(best, result.now.score),
       daily: daily ? { day, score: Math.max(best, result.now.score) } : stats.daily,
     })
+    return true
+  }
+  function move(dir: Direction, repeat = false) {
+    if (!active || panel) return
+    if (!motion) return play(dir)
+    // Finish this axis before turning. Held keys should never build up a backlog.
+    if (!repeat && pending.current.length < 3) pending.current.push(dir)
+  }
+  function finishSlide() {
+    if (!motion) return
+    animate(undefined)
+    while (pending.current.length) {
+      if (play(pending.current.shift()!)) break
+    }
   }
   const onKey = useEffectEvent(move)
   useEffect(() => {
@@ -91,7 +108,7 @@ export default function Tiles({ active }: GameProps) {
     const listener = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || !Object.hasOwn(arrows, e.key)) return
       e.preventDefault()
-      onKey(arrows[e.key])
+      onKey(arrows[e.key], e.repeat)
     }
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
@@ -105,11 +122,6 @@ export default function Tiles({ active }: GameProps) {
           <div>
             <small>Score</small>
             <b>{now.score}</b>
-            {!!motion?.points && (
-              <span key={now.turns} className="score-gain" aria-hidden="true">
-                +{motion.points}
-              </span>
-            )}
           </div>
           <div>
             <small>Best</small>
@@ -137,7 +149,7 @@ export default function Tiles({ active }: GameProps) {
         </div>
         <div
           key={String(daily)}
-          className="tiles-board"
+          className={motion ? 'tiles-board sliding' : 'tiles-board'}
           aria-label="Tile board"
           onPointerDown={(e) => {
             if (blocked) return
@@ -183,6 +195,7 @@ export default function Tiles({ active }: GameProps) {
                 key={tile.id + '-' + tile.value}
                 className={'tile ' + effect}
                 data-value={tile.value}
+                onAnimationEnd={effect === 'spawned' ? finishSlide : undefined}
                 style={{ transform: transform(i) }}
               >
                 <b>{tile.value}</b>

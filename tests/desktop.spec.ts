@@ -194,11 +194,11 @@ test('2048 animates both source tiles before revealing a merge and respects redu
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.addInitScript(() => {
     const grid = Array(16).fill(null)
-    grid[1] = { id: 1, value: 2 }
-    grid[3] = { id: 2, value: 2 }
+    grid[12] = { id: 1, value: 2 }
+    grid[14] = { id: 2, value: 2 }
     const now = {
       grid,
-      seed: 43,
+      seed: 1280,
       score: 0,
       serial: 2,
       won: false,
@@ -207,7 +207,22 @@ test('2048 animates both source tiles before revealing a merge and respects redu
       turns: 0,
     }
     localStorage.setItem('moshe.v2.tiles.free', JSON.stringify({ run: { now, past: [] } }))
+    // This seed spawns on square 10 and merges on 15, far from the board origin.
     document.addEventListener('animationstart', (e) => {
+      if (
+        (e.animationName === 'appearTile' || e.animationName === 'joinTile') &&
+        !document.body.dataset.animations?.includes(e.animationName)
+      ) {
+        const index = e.animationName === 'appearTile' ? 10 : 15
+        const slot = document.querySelectorAll('.tiles-board i')[index].getBoundingClientRect()
+        const tile = (e.target as HTMLElement).getBoundingClientRect()
+        const drift = Math.max(
+          Math.abs(tile.x - slot.x),
+          Math.abs(tile.y - slot.y),
+          Math.abs(tile.width - slot.width),
+        )
+        if (drift > 1) document.body.dataset.drift = String(drift)
+      }
       if (['glide', 'joinTile', 'appearTile'].includes(e.animationName)) {
         document.body.dataset.animations =
           (document.body.dataset.animations ?? '') + ' ' + e.animationName
@@ -216,14 +231,23 @@ test('2048 animates both source tiles before revealing a merge and respects redu
   })
   await page.goto('/games/2048/')
   await expect(page.locator('.tile')).toHaveCount(2)
-  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowRight')
   await expect(page.locator('body')).toHaveAttribute('data-animations', /glide glide .*joinTile/)
-  await expect(page.locator('.incoming')).toHaveCount(0)
+  await expect(page.locator('.incoming, .spawned')).toHaveCount(0)
+  await expect(page.locator('body')).not.toHaveAttribute('data-drift')
+  await expect(page.locator('body')).toHaveAttribute('data-animations', /appearTile/)
   await expect(page.locator('.tile[data-value="4"]').first()).toBeVisible()
-  await button(page, 'Undo').click()
+  for (const key of ['ArrowUp', 'ArrowLeft', 'ArrowDown']) await page.keyboard.press(key)
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(localStorage.getItem('moshe.v2.tiles.free')!).run.now.turns),
+    )
+    .toBe(4)
+  await expect(page.locator('.spawned')).toHaveCount(0)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(page.locator('.system')).toHaveClass(/reduce/)
-  await page.keyboard.press('ArrowLeft')
+  for (let i = 0; i < 4; i++) await button(page, 'Undo').click()
+  await page.keyboard.press('ArrowRight')
   await expect(page.locator('.tile[data-value="4"]').first()).toBeVisible()
   await expect(page.locator('.incoming,.merged,.spawned')).toHaveCount(0)
 })

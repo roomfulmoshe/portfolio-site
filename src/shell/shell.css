@@ -620,7 +620,34 @@ body,
 .phone .window {
   inset: 0;
   border-radius: 0;
-  animation: phoneIn 0.28s cubic-bezier(0.2, 0.72, 0.2, 1);
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.72, 0.2, 1),
+    opacity 200ms ease-out,
+    border-radius 180ms ease-out;
+}
+@starting-style {
+  .phone .window.front {
+    transform: translateY(16px) scale(0.95);
+    opacity: 0;
+  }
+}
+.phone .window.leaving {
+  --exit-time: 245ms;
+  transform: translateY(3%) scale(0.9);
+  opacity: 0;
+  border-radius: 26px;
+  pointer-events: none;
+  transition:
+    transform var(--exit-time) cubic-bezier(0.32, 0.02, 0.18, 1),
+    opacity var(--exit-time) cubic-bezier(0.46, 0, 0.24, 1),
+    border-radius 145ms ease-out;
+}
+/* A game pauses immediately. Reveal its pause screen only on return. */
+.phone .window.leaving :is(.storm-overlay, .cycle-overlay) {
+  transition: opacity var(--exit-time) step-end;
+  @starting-style {
+    opacity: 0;
+  }
 }
 .phone .titlebar {
   height: calc(50px + var(--safe));
@@ -924,12 +951,6 @@ body,
     transform: translateY(18px) scale(0.94);
   }
 }
-@keyframes phoneIn {
-  from {
-    opacity: 0;
-    transform: translateY(26px) scale(0.94);
-  }
-}
 .reduce *,
 .reduce *:after,
 .reduce *:before {
@@ -961,6 +982,7 @@ body,
   .titlebar,
   .resize,
   .window:not(.front),
+  .phone-home[inert],
   .home-indicator {
     display: none !important;
   }
