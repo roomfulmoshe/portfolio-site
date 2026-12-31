@@ -4,6 +4,7 @@ import { BatteryFull, Signal, Wifi, Search, ArrowUpRight, CodeXml } from 'lucide
 import { labels, games, path, type Id, type AppId } from '../app/routes'
 import { profile } from '../content/portfolio'
 import { Icon } from '../components/Icon'
+import { PuffinIcon, puffinPath } from '../games/puffin-post/Puffin'
 export function Clock({ mobile = false }: { mobile?: boolean }) {
   const [time, set] = useState(() => new Date())
   useEffect(() => {
@@ -79,9 +80,16 @@ export function Phone({
           <p>{profile.intro}</p>
         </Link>
         <nav aria-label="Phone apps" className="grid">
-          {(['projects', 'experience', 'skills', 'about', ...games] as Id[]).map((id) => (
-            <Launcher key={id} id={id} />
-          ))}
+          {(['projects', 'experience', 'skills', 'about', ...games] as Id[]).map((id) =>
+            id === 'vector-storm' ? (
+              <Link key="puffin-post" to={puffinPath}>
+                <PuffinIcon />
+                <span className="caption">Puffin Post</span>
+              </Link>
+            ) : (
+              <Launcher key={id} id={id} />
+            ),
+          )}
           <a href={profile.github} target="_blank" rel="noopener noreferrer">
             <span className="app-icon">
               <CodeXml />

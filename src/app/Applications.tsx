@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, type ReactNode } from 'react'
 import Terminal from '../apps/Terminal'
 import Portfolio from '../apps/Portfolio'
+import Arcade from '../apps/Arcade'
 import type { AppId } from './routes'
 const arcade = {
   chess: lazy(() => import('../games/chess/Chess')),
@@ -37,6 +38,8 @@ export default function Application({ id, active }: { id: AppId; active: boolean
       >
         {Game ? (
           <Game active={active} />
+        ) : id === 'games' ? (
+          <Arcade active={active} />
         ) : id === 'terminal' ? (
           <Terminal active={active} />
         ) : (

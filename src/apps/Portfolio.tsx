@@ -10,18 +10,10 @@ import {
   awards,
   featuredProjects,
 } from '../content/portfolio'
-import { games, labels, path, type AppId } from '../app/routes'
-import { Icon } from '../components/Icon'
+import { labels, path, type AppId } from '../app/routes'
 import Projects from './Projects'
 import Email, { CopyAddress } from './Email'
 const Preview = lazy(() => import('./Preview'))
-const pitches = [
-  'Play a friend or choose Stockfish’s strength.',
-  'Steer, fire and survive the next wave.',
-  'Practice a hand with play chips.',
-  'Race a rival and cut off their trail.',
-  'Slide and merge. Try today’s board.',
-]
 const external = { target: '_blank', rel: 'noopener noreferrer' }
 function Contact() {
   return (
@@ -183,23 +175,6 @@ export default function Portfolio({ id }: { id: AppId }) {
         </>
       )}
       {id === 'contact' && <Contact />}
-      {id === 'games' && (
-        <>
-          <h1>Arcade</h1>
-          <div className="arcade">
-            {games.map((game, i) => (
-              <Link key={game} to={path(game)}>
-                <Icon id={game} />
-                <div>
-                  <h2>{labels[game]}</h2>
-                  <p>{pitches[i]}</p>
-                </div>
-                <ChevronRight />
-              </Link>
-            ))}
-          </div>
-        </>
-      )}
     </div>
   )
 }
