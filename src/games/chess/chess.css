@@ -96,10 +96,18 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  container: player / inline-size;
+  min-width: 0;
   height: 33px;
   font-size: 13px;
   color: #bac3ce;
   padding: 0 4px;
+}
+.player-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
 }
 .player.turn {
   color: #fff;
@@ -140,6 +148,143 @@
 }
 .color.w {
   background: #fefefa;
+}
+.material {
+  container: material / inline-size;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+.captured-pieces,
+.piece-stack {
+  display: flex;
+  align-items: center;
+}
+.captured-pieces {
+  font-size: 23px;
+  padding-left: 6px;
+  border-left: 1px solid var(--edge);
+}
+.piece-stack {
+  position: relative;
+}
+.piece-stack .chess-piece {
+  width: 1em;
+  height: 1em;
+  filter: drop-shadow(0 1px 1px #0006);
+  animation: take-piece 200ms ease-out;
+}
+.piece-stack .chess-piece.b {
+  stroke: #dee6f1;
+  fill: #1c2330;
+  --chess-detail: #dee6f1;
+  stroke-width: 2.2;
+}
+.piece-stack .chess-piece + .chess-piece {
+  margin-left: -0.58em;
+}
+.material-lead {
+  border-radius: 7px;
+  padding: 2px 6px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 13%, transparent);
+  font-size: 13px;
+  font-weight: 730;
+  font-variant-numeric: tabular-nums;
+  animation: take-piece 200ms ease-out;
+}
+@keyframes take-piece {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.85);
+  }
+}
+@container material (max-width: 270px) {
+  .captured-pieces {
+    font-size: 20px;
+    padding: 0;
+    border: none;
+  }
+  .material-lead {
+    font-size: 12px;
+    padding: 2px 5px;
+  }
+}
+/* Swap the overlapping copies for counts when a full set would crowd the clock. */
+@container material (max-width: 222px) {
+  .piece-stack .chess-piece + .chess-piece {
+    display: none;
+  }
+  .piece-stack:not([data-count='1'])::after {
+    content: attr(data-count);
+    position: absolute;
+    right: -1px;
+    bottom: -2px;
+    color: #111a25;
+    background: var(--tone);
+    border-radius: 6px;
+    text-align: center;
+    font:
+      750 9px/11px 'Inter Variable',
+      sans-serif;
+    min-width: 11px;
+  }
+}
+@container material (max-width: 143px) {
+  .captured-pieces {
+    font-size: clamp(14px, calc(20cqw - 6px), 19px);
+  }
+  .material-lead {
+    padding: 1px 3px;
+  }
+}
+@container player (max-width: 394px) {
+  .material ~ small {
+    display: none;
+  }
+  .material:has(.piece-stack:nth-child(4)) ~ .cancel-queue:has(+ time) span {
+    display: none;
+  }
+}
+@container player (max-width: 356px) {
+  .player-name:has(+ .material .piece-stack:nth-child(3)) b span {
+    display: none;
+  }
+  .player-name ~ time {
+    font-size: 13px;
+    padding: 4px 6px;
+  }
+}
+@container player (max-width: 300px) {
+  .player-name {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .player-name .color {
+    width: 13px;
+  }
+  .player-name b span,
+  .material ~ .cancel-queue span {
+    display: none;
+  }
+  .player-name ~ time {
+    font-size: 12px;
+    padding: 4px 5px;
+  }
+  .player-name:has(+ .material) b::after {
+    display: none;
+  }
+}
+@container player (max-width: 242px) {
+  .player-name:has(+ .material) b {
+    display: none;
+  }
+  .material ~ .cancel-queue + time {
+    font-size: 11px;
+    padding-inline: 2px;
+  }
 }
 .chess-board {
   display: grid;
@@ -524,4 +669,23 @@
   .chess dialog .tools {
     margin-top: 9px;
   }
+}
+.chess-board button[data-square].queued::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #e44771a1;
+  box-shadow: inset 0 0 0 2px #ffb7bf;
+}
+.chess .player .cancel-queue {
+  font: 600 12px var(--mono);
+  min-height: 26px;
+  padding: 3px 6px;
+  gap: 4px;
+  background: #76334f;
+  color: #fff;
+}
+.chess .player .cancel-queue svg {
+  width: 14px;
+  height: 14px;
 }

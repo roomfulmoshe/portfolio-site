@@ -7,6 +7,11 @@ const dock = (page: Page, label: string) =>
     .getByRole('navigation', { name: 'Dock', exact: true })
     .getByRole('link', { name: label, exact: true })
 const square = (page: Page, id: string) => page.locator('[data-square="' + id + '"]')
+async function twoPlayers(page: Page) {
+  await btn(page, 'New game').click()
+  await page.getByLabel('Opponent').selectOption('Local')
+  await btn(page, 'Start game').click()
+}
 test('static deep links, canonical domain, resume, 404 and bookmarks', async ({
   request,
   page,
@@ -88,6 +93,7 @@ test('desktop windows move, resize, minimize, restore, zoom, close and keep move
 }) => {
   await page.goto('/')
   await dock(page, 'Chess').click()
+  await twoPlayers(page)
   const frame = page.locator('[data-app=chess]')
   await square(page, 'e2').click()
   await square(page, 'e4').click()
@@ -119,6 +125,7 @@ test('desktop windows move, resize, minimize, restore, zoom, close and keep move
 })
 test('optional local evaluation tracks forced mate, flip, undo and reload', async ({ page }) => {
   await page.goto('/games/chess/')
+  await twoPlayers(page)
   const toggle = btn(page, 'Evaluation bar')
   const bar = page.getByRole('meter', { name: 'Position evaluation' })
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
@@ -196,6 +203,91 @@ test('2048 responds to keys and remembers daily and classic boards', async ({ pa
   await expect(page.locator('.tiles.night')).toBeVisible()
   expect(await signature()).toEqual(board)
 })
+test('captures and material follow the player through a flip, exchange, undo and reload', async ({
+  page,
+}) => {
+  await page.goto('/games/chess/')
+  await twoPlayers(page)
+  const players = page.locator('.player')
+  const lead = page.locator('.material-lead')
+  await expect(page.locator('.material')).toHaveCount(0)
+  for (const squareId of [
+    'e2',
+    'e4',
+    'e7',
+    'e5',
+    'g1',
+    'f3',
+    'b8',
+    'c6',
+    'f1',
+    'b5',
+    'a7',
+    'a6',
+    'b5',
+    'c6',
+  ])
+    await square(page, squareId).click()
+  await expect(lead).toHaveText('+3')
+  await expect(players.last().getByRole('img', { name: /White captured 1 knight/ })).toBeVisible()
+  await expect(players.last().locator('.chess-piece.b use')).toHaveAttribute('href', '#chess-n')
+  await btn(page, 'Flip').click()
+  await expect(players.first().locator('.material-lead')).toHaveText('+3')
+  await square(page, 'd7').click()
+  await square(page, 'c6').click()
+  await expect(lead).toHaveCount(0)
+  await expect(players.last().getByRole('img', { name: /Black captured 1 bishop/ })).toBeVisible()
+  await expect(players.last().locator('.chess-piece.w use')).toHaveAttribute('href', '#chess-b')
+  await btn(page, 'Undo').click()
+  await page.reload()
+  await expect(players.first().locator('.material-lead')).toHaveText('+3')
+  await expect(players.last().locator('.material')).toHaveCount(0)
+  await twoPlayers(page)
+  await expect(page.locator('.material')).toHaveCount(0)
+})
+// Give slow browsers time to queue or cancel. Hold only the search command,
+// then let the original Stockfish worker calculate its response normally.
+async function holdSearch(page: Page) {
+  const gate = await page.evaluateHandle(() => {
+    const post = Worker.prototype.postMessage
+    let pending: (() => void) | undefined
+    Worker.prototype.postMessage = function (...args) {
+      const send = () => Reflect.apply(post, this, args)
+      if (String(args[0]).startsWith('go movetime ')) pending = send
+      else send()
+    }
+    return () => {
+      Worker.prototype.postMessage = post
+      pending?.()
+    }
+  })
+  return () => gate.evaluate((resume) => resume())
+}
+test('fresh chess lets you queue a reply to Stockfish or cancel it', async ({ page }) => {
+  await page.goto('/games/chess/')
+  await expect(page.getByText('Computer · 1800 Elo')).toBeVisible()
+  await expect(page.getByText('White to move')).toBeVisible()
+  const playReply = await holdSearch(page)
+  for (const id of ['e2', 'e4', 'g1', 'f3']) await square(page, id).click()
+  await expect(btn(page, 'Cancel premove')).toBeVisible()
+  await expect(page.locator('.chess-board .queued')).toHaveCount(2)
+  await playReply()
+  await expect(square(page, 'f3')).toHaveAttribute('aria-label', 'f3 White knight')
+  await expect(page.locator('.chess-board .queued')).toHaveCount(0)
+  await expect(page.locator('.move-list span')).toHaveCount(4)
+  await btn(page, 'Undo').click()
+  await expect(square(page, 'g1')).toHaveAttribute('aria-label', 'g1 White knight')
+  await btn(page, 'Undo').click()
+  const playAfterCancel = await holdSearch(page)
+  await square(page, 'e2').dragTo(square(page, 'e4'))
+  await square(page, 'g1').dragTo(square(page, 'f3'))
+  await btn(page, 'Cancel premove').click()
+  await expect(btn(page, 'Cancel premove')).toHaveCount(0)
+  await playAfterCancel()
+  await expect(page.getByText('White to move')).toBeVisible()
+  await expect(page.locator('.move-list span')).toHaveCount(2)
+  await expect(square(page, 'g1')).toHaveAttribute('aria-label', 'g1 White knight')
+})
 test('hybrid desktop uses pointer and keyboard and pauses both action games', async ({
   browser,
   baseURL,
@@ -237,12 +329,51 @@ test('hybrid desktop uses pointer and keyboard and pauses both action games', as
 })
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  test('phone fits captured pieces, lead and clocks alongside the evaluation bar', async ({
+    page,
+  }) => {
+    await page.goto('/games/chess/')
+    await btn(page, 'New game').tap()
+    await page.getByLabel('Opponent').selectOption('Local')
+    await page.getByLabel('Clock').selectOption('3')
+    await btn(page, 'Start game').tap()
+    await btn(page, 'Evaluation bar').tap()
+    for (const id of ['e2', 'e4', 'd7', 'd5', 'e4', 'd5']) await square(page, id).tap()
+    const row = page.locator('.player').last()
+    await expect(row.locator('.material-lead')).toHaveText('+1')
+    for (const [width, height] of [
+      [375, 667],
+      [844, 390],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await expect(row.getByRole('img', { name: /White captured 1 pawn/ })).toBeInViewport({
+        ratio: 0.99,
+      })
+      await expect(row.locator('time')).toBeInViewport({ ratio: 0.99 })
+      const lead = (await row.locator('.material-lead').boundingBox())!
+      const clock = (await row.locator('time').boundingBox())!
+      expect(lead.x + lead.width).toBeLessThan(clock.x)
+    }
+  })
+  test('touch premove and Escape cancellation', async ({ page }) => {
+    await page.goto('/games/chess/')
+    await expect(page.getByText('White to move')).toBeVisible()
+    const playReply = await holdSearch(page)
+    for (const id of ['e2', 'e4', 'g1', 'f3']) await square(page, id).tap()
+    await expect(btn(page, 'Cancel premove')).toBeInViewport()
+    await page.keyboard.press('Escape')
+    await expect(btn(page, 'Cancel premove')).toHaveCount(0)
+    await playReply()
+    await expect(page.getByText('White to move')).toBeVisible()
+    await expect(page.locator('.move-list span')).toHaveCount(2)
+  })
   test('home, app switcher, Back and rotation preserve a chess position', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('.widget')).toContainText('Moshe Shtaygrud')
     await expect(page.locator('.widget')).toContainText(profile.location)
     await expect(page.locator('iframe,canvas')).toHaveCount(0)
     await page.getByRole('link', { name: 'Chess', exact: true }).tap()
+    await twoPlayers(page)
     await btn(page, 'Evaluation bar').tap()
     const bar = page.getByRole('meter', { name: 'Position evaluation' })
     await square(page, 'e2').tap()

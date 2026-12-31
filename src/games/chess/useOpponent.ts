@@ -68,7 +68,7 @@ export function useOpponent(
     }
     worker.addEventListener('message', handle)
     worker.postMessage(enginePosition(board))
-    worker.postMessage('go movetime ' + (elo === 0 ? 1900 : elo >= 2400 ? 1100 : 550))
+    worker.postMessage('go movetime ' + (elo === 0 ? 1900 : 1250))
     return () => {
       clearTimeout(timeout)
       worker.removeEventListener('message', handle)

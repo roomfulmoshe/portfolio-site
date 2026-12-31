@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { SQUARES, type Color, type Square, type PieceSymbol } from 'chess.js'
-import { ArrowLeftRight, Plus, Undo2, ListOrdered, Timer, ChartNoAxesColumn } from 'lucide-react'
+import { ArrowLeftRight, Plus, Undo2, ListOrdered, Timer, ChartNoAxesColumn, X } from 'lucide-react'
 import { type GameProps, useScreen } from '../../app/context'
 import { useSaved } from '../../shared/storage'
 import { beep } from '../../shared/sound'
@@ -8,6 +8,10 @@ import Dialog from '../../components/Dialog'
 import { Definitions, Piece } from './Piece'
 import {
   colorName,
+  material,
+  computerReply,
+  premoveOptions,
+  type Premove,
   pieces,
   opponent,
   presets,
@@ -30,9 +34,54 @@ function clock(time: number) {
   const seconds = Math.max(0, Math.ceil(time / 1000))
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
+function Captures({ color, tally }: { color: Color; tally: ReturnType<typeof material>[Color] }) {
+  const { captures, lead } = tally
+  if (!captures.length && !lead) return null
+  const opponentColor = color === 'w' ? 'b' : 'w'
+  const names = captures.map(
+    ({ type, count }) => count + ' ' + pieces[type] + (count > 1 ? 's' : ''),
+  )
+  const label = [
+    names.length && colorName(color) + ' captured ' + names.join(', ') + '.',
+    lead &&
+      colorName(color) + ' leads by ' + lead + ' material point' + (lead === 1 ? '' : 's') + '.',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return (
+    <div className="material" role="img" aria-label={label} title={label}>
+      {captures.length > 0 && (
+        <span className="captured-pieces">
+          {captures.map(({ type, count }) => (
+            <span key={type} className="piece-stack" data-count={count}>
+              {Array.from({ length: count }, (_, i) => (
+                <Piece key={i} piece={{ color: opponentColor, type }} />
+              ))}
+            </span>
+          ))}
+        </span>
+      )}
+      {lead > 0 && (
+        <span className="material-lead" key={lead}>
+          +{lead}
+        </span>
+      )}
+    </div>
+  )
+}
+
 export default function ChessApp({ active }: GameProps) {
   const { sound } = useScreen()
   const [match, save] = useSaved('chess', newMatch())
+  // Only migrate the untouched pass-and-play board from earlier versions.
+  if (
+    !match.moves.length &&
+    match.settings.level === 'Local' &&
+    match.settings.elo == null &&
+    !match.settings.minutes
+  )
+    save(newMatch())
+  const [queued, queue] = useState<Premove>()
   const [theme, changeTheme] = useSaved('board', 'Sage')
   const [flip, reverse] = useSaved('flip', false)
   const [showEval, setShowEval] = useSaved('chess-evaluation', false)
@@ -47,20 +96,46 @@ export default function ChessApp({ active }: GameProps) {
   const board = useMemo(() => reconstruct(match.moves), [match.moves])
   const turn = board.turn(),
     over = result(board, match),
-    last = useMemo(() => board.history({ verbose: true }).at(-1), [board])
-  const legal = useMemo(
-    () => (selected ? board.moves({ square: selected, verbose: true }) : []),
-    [board, selected],
-  )
+    moves = useMemo(() => board.history({ verbose: true }), [board]),
+    last = moves.at(-1),
+    tally = useMemo(() => material(moves), [moves])
   const { minutes, side } = match.settings
   const { level, elo } = opponent(match.settings)
   const strengthName = elo ? elo + ' Elo' : 'Max'
   const thinking = !over && level !== 'Local' && side !== turn
-  const engine = useOpponent(board, level, elo, active && !over && !settings, thinking, (san) => {
-    save((old) => play(old, san))
+  const playerColor = thinking ? side : turn
+  const legal = useMemo(() => {
+    if (!selected) return []
+    return thinking
+      ? premoveOptions(board, selected)
+      : board.moves({ square: selected, verbose: true })
+  }, [board, selected, thinking])
+  const enabled = active && !over && !settings
+  const engine = useOpponent(board, level, elo, enabled, thinking, (san) => {
+    if (!enabled || !thinking) return
+    save((old) =>
+      old.moves === match.moves && !result(board, old) ? computerReply(old, san, queued) : old,
+    )
+    queue(undefined)
     if (sound) beep(365)
   })
-  const running = active && !over && !settings && engine.ready && !engine.error
+  const running = enabled && engine.ready && !engine.error
+  const interactive = enabled && !expanded && !engine.error
+  useEffect(() => {
+    if (!active || over) {
+      clean()
+      queue(undefined)
+      return
+    }
+    function cancel(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+        clean()
+        queue(undefined)
+      }
+    }
+    window.addEventListener('keydown', cancel)
+    return () => window.removeEventListener('keydown', cancel)
+  }, [active, over])
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
   }, [board, expanded])
@@ -85,7 +160,14 @@ export default function ChessApp({ active }: GameProps) {
     drag.current = undefined
   }
   function move(from: Square, to: Square, choice?: PieceSymbol) {
-    const options = board.moves({ square: from, verbose: true }).filter((m) => m.to === to)
+    if (!interactive || board.get(from)?.color !== playerColor) return false
+    const options = (
+      from === selected
+        ? legal
+        : thinking
+          ? premoveOptions(board, from)
+          : board.moves({ square: from, verbose: true })
+    ).filter((m) => m.to === to)
     if (!options.length) return false
     if (options[0].promotion && !choice) {
       select(from)
@@ -94,19 +176,30 @@ export default function ChessApp({ active }: GameProps) {
     }
     const found = options.find((m) => m.promotion === choice)
     if (!found) return false
-    save((old) => play(old, found.san))
+    if (thinking) {
+      queue({ from, to, promotion: choice })
+      clean()
+      return true
+    }
+    const actual = board
+      .moves({ square: from, verbose: true })
+      .find((m) => m.to === to && m.promotion === choice)
+    if (!actual) return false
+    save((old) => play(old, actual.san))
     clean()
-    if (sound) beep(found.captured ? 220 : 470, 0.09, 'triangle', 150)
+    if (sound) beep(actual.captured ? 220 : 470, 0.09, 'triangle', 150)
     return true
   }
   function tap(square: Square) {
-    if (!running || thinking || promotion) return
+    if (!interactive || promotion) return
+    if (queued) queue(undefined)
     if (selected && move(selected, square)) return
-    select(board.get(square)?.color === turn && selected !== square ? square : undefined)
+    select(board.get(square)?.color === playerColor && selected !== square ? square : undefined)
   }
   function start(e: PointerEvent<HTMLButtonElement>, square: Square) {
-    if (!running || thinking || promotion || e.button !== 0 || board.get(square)?.color !== turn)
+    if (!interactive || promotion || e.button !== 0 || board.get(square)?.color !== playerColor)
       return
+    queue(undefined)
     drag.current = { from: square, x: e.clientX, y: e.clientY, id: e.pointerId }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
@@ -117,6 +210,7 @@ export default function ChessApp({ active }: GameProps) {
     setGhost({ square: d.from, x: e.clientX, y: e.clientY })
   }
   function release(e: PointerEvent, square: Square) {
+    if (e.button !== 0) return
     const d = drag.current
     drag.current = undefined
     setGhost(undefined)
@@ -124,19 +218,52 @@ export default function ChessApp({ active }: GameProps) {
       const dest = document
         .elementFromPoint(e.clientX, e.clientY)
         ?.closest<HTMLElement>('[data-square]')?.dataset.square as Square | undefined
-      if (dest && running) move(d.from, dest)
+      if (dest && interactive) move(d.from, dest)
     } else tap(square)
   }
   function player(c: Color) {
     const ai = level !== 'Local' && side !== c
     return (
       <div className={'player ' + (turn === c ? 'turn' : '')}>
-        <span className={'color ' + c} />
-        <b>{ai ? 'Computer · ' + strengthName : level === 'Local' ? colorName(c) : 'You'}</b>
+        <span className="player-name" title={ai ? 'Computer · ' + strengthName : colorName(c)}>
+          <span className={'color ' + c} />
+          <b>
+            {ai ? (
+              <>
+                Computer<span> · {strengthName}</span>
+              </>
+            ) : level === 'Local' ? (
+              colorName(c)
+            ) : (
+              'You'
+            )}
+          </b>
+        </span>
+        <Captures color={c} tally={tally[c]} />
+        {queued && !ai && (
+          <button
+            className="cancel-queue"
+            aria-label="Cancel premove"
+            title={'Cancel premove ' + queued.from + ' → ' + queued.to}
+            onClick={() => queue(undefined)}
+          >
+            <span>
+              {queued.from} → {queued.to}
+              {queued.promotion?.toUpperCase()}
+            </span>{' '}
+            <X />
+          </button>
+        )}
         {minutes > 0 ? (
           <time>{clock(match.remaining[c])}</time>
         ) : (
-          <small>{level === 'Local' ? 'Local' : colorName(c)}</small>
+          <small>
+            {level === 'Local'
+              ? 'Local'
+              : thinking && !ai && !queued
+                ? 'Set a premove'
+                : colorName(c)}
+          </small>
         )}
       </div>
     )
@@ -164,7 +291,15 @@ export default function ChessApp({ active }: GameProps) {
           {showEval && (
             <EvaluationBar board={board} flip={flip} active={active && !settings} over={over} />
           )}
-          <div className="chess-board" aria-label="Chessboard">
+          <div
+            className="chess-board"
+            aria-label="Chessboard"
+            onContextMenu={(e) => {
+              e.preventDefault()
+              clean()
+              queue(undefined)
+            }}
+          >
             {(flip ? [...SQUARES].reverse() : SQUARES).map((square, i) => {
               const p = board.get(square),
                 hint = legal.some((m) => m.to === square),
@@ -193,6 +328,7 @@ export default function ChessApp({ active }: GameProps) {
                   className={[
                     (file + rank) % 2 ? 'dark' : 'light',
                     selected === square ? 'selected' : '',
+                    queued && (queued.from === square || queued.to === square) ? 'queued' : '',
                     hint ? (p ? 'capture' : 'hinted') : '',
                     last && (last.from === square || last.to === square) ? 'last' : '',
                     p?.color === turn && p?.type === 'k' && board.inCheck() ? 'danger' : '',
@@ -224,7 +360,9 @@ export default function ChessApp({ active }: GameProps) {
                   : !engine.ready
                     ? 'Loading engine…'
                     : thinking
-                      ? 'Thinking…'
+                      ? queued
+                        ? 'Premove queued'
+                        : 'Thinking…'
                       : colorName(turn) + ' to move')}
               {!over && board.inCheck() ? ' · Check' : ''}
             </h2>
@@ -234,6 +372,7 @@ export default function ChessApp({ active }: GameProps) {
             <button
               onClick={() => {
                 if (thinking) engine.retry()
+                queue(undefined)
                 save(undo)
                 clean()
               }}
@@ -249,7 +388,14 @@ export default function ChessApp({ active }: GameProps) {
               <ArrowLeftRight />
               Flip
             </button>
-            <button className="action" onClick={() => configure({ ...match.settings, level, elo })}>
+            <button
+              className="action"
+              onClick={() => {
+                queue(undefined)
+                clean()
+                configure({ ...match.settings, level, elo })
+              }}
+            >
               <Plus />
               New game
             </button>
@@ -315,9 +461,11 @@ export default function ChessApp({ active }: GameProps) {
                 className="promote"
                 aria-label={pieces[type]}
                 key={type}
-                onClick={() => move(selected, promotion, type)}
+                onClick={() => {
+                  if (!move(selected, promotion, type)) clean()
+                }}
               >
-                <Piece piece={{ type, color: turn }} />
+                <Piece piece={{ type, color: playerColor }} />
               </button>
             ))}
           </div>
